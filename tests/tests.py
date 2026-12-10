@@ -426,6 +426,29 @@ def test_MLD_mask(apiroot, apikey):
     pchip = scipy.interpolate.PchipInterpolator(x, y, extrapolate=False)
     assert numpy.isclose(pchip(root)[0], 0.28), 'MLD shouldnt be thrown off by a masked value far away'
 
+def test_MLD_no_reference_value(apiroot, apikey):
+    # profile starts deeper than the default 10 dbar reference pressure
+    x = [12,20,30,40,50,60,70,80,100]
+    y = [25.0,25.0,25.0,25.0,25.0,25.1,25.2,25.3,25.5]
+
+    root, flag = analysis.MLD_estimate(x, y, threshold_delta=0.03)
+    assert root is None, 'MLD should be None when there is no data at the reference pressure'
+    assert flag == 32, 'MLD should flag 32 when there is no data at the reference pressure'
+
+    # same profile is fine if the reference pressure is inside the measured range
+    root, flag = analysis.MLD_estimate(x, y, threshold_delta=0.03, reference_pressure=12)
+    assert 50 < root < 60, 'MLD should be found when the reference pressure is inside the measured range'
+    assert flag == 0, 'MLD should not flag a clean profile'
+
+def test_MLD_no_crossing_keeps_flags(apiroot, apikey):
+    # levels in reverse order (flag 2), constant variable so no threshold crossing (flag 512)
+    x = [100,80,60,40,20,10,2]
+    y = [25.0,25.0,25.0,25.0,25.0,25.0,25.0]
+
+    root, flag = analysis.MLD_estimate(x, y, threshold_delta=0.03)
+    assert root is None, 'MLD should be None when there is no threshold crossing'
+    assert flag == 2 | 512, 'MLD should keep flags from tidying the profile when there is no threshold crossing'
+
 def test_AOU_estimate(apiroot, apikey):
     SA = [34.7118, 34.8915, 35.0256, 34.8472, 34.7366, 34.7324]
     CT = [28.8099, 28.4392, 22.7862, 10.2262, 6.8272, 4.3236]

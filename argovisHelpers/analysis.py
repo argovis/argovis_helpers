@@ -18,6 +18,9 @@ def MLD_estimate(pressure, var, threshold_delta, reference_pressure=10):
     # note this implementation assumes there is only one threshold crossing; if there are multiple, it will return the shallowest one
 
     reference_val, flag = interpolate_to_levels(pressure, var, [reference_pressure])
+    if numpy.ma.is_masked(reference_val):
+        # no usable value at the reference pressure, e.g. the profile starts deeper than it
+        return None, flag | 32
     if numpy.isnan(reference_val):
         return None, flag
     threshold_val = reference_val[0] + threshold_delta
@@ -40,9 +43,9 @@ def MLD_estimate(pressure, var, threshold_delta, reference_pressure=10):
         for r in roots:
             if r > reference_pressure:
                 return r, flag
-        return None, 512 # roots exist but none of them physical
+        return None, flag | 512 # roots exist but none of them physical
     else:
-        return None, 512
+        return None, flag | 512
 
 def AOU_estimate(SA, CT, p, lon, lat, oxygen):
     # apparent oxygen utilization
