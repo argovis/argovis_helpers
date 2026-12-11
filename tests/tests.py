@@ -306,6 +306,35 @@ def test_mask_far_interps():
 
     assert numpy.allclose(analysis.mask_far_interps(insitu_pres, interp_pres, interp_vals), [0,1,numpy.nan],equal_nan=True), 'basic mask'
 
+def test_mask_far_interps_exact_level():
+    # a requested level that exactly matches a measured level needs no interpolation,
+    # so it should never be masked for being far from its neighbors.
+
+    # matched level is shallower than 50 dbar (radius 50), next measurement is 90 dbar deeper
+    masked = analysis.mask_far_interps([0., 10., 100.], [10.], numpy.array([2.]))
+    assert not numpy.ma.is_masked(masked), 'exact level match should not be masked, level < 50 dbar'
+
+    # matched level is between 50 and 150 dbar (radius 150), next measurement is 200 dbar deeper
+    masked = analysis.mask_far_interps([0., 100., 300.], [100.], numpy.array([2.]))
+    assert not numpy.ma.is_masked(masked), 'exact level match should not be masked, level between 50 and 150 dbar'
+
+    # matched level is deeper than 150 dbar (radius 500), next measurement is 600 dbar deeper
+    masked = analysis.mask_far_interps([0., 200., 800.], [200.], numpy.array([2.]))
+    assert not numpy.ma.is_masked(masked), 'exact level match should not be masked, level > 150 dbar'
+
+    # matched level is the shallowest measurement
+    masked = analysis.mask_far_interps([10., 100.], [10.], numpy.array([2.]))
+    assert not numpy.ma.is_masked(masked), 'exact level match should not be masked, shallowest level'
+
+    # same thing end to end: the measured value should come straight back
+    interp, flag = analysis.interpolate_to_levels([0., 10., 100.], [1., 2., 3.], [10.])
+    assert not numpy.ma.is_masked(interp), 'interpolating to a measured level should not be masked'
+    assert numpy.isclose(interp[0], 2.), 'interpolating to a measured level should return the measured value'
+
+    # a level that is not measured, and is too far from a neighbor, should still be masked
+    masked = analysis.mask_far_interps([0., 10., 100.], [30.], numpy.array([2.]))
+    assert numpy.ma.is_masked(masked), 'level inside a large gap should still be masked'
+
 def test_interpolate_to_levels():
 
     profile_levels = [1,2,3,4,5]
@@ -425,6 +454,29 @@ def test_MLD_mask(apiroot, apikey):
     root = analysis.MLD_estimate(x, y, threshold_delta=0.03, reference_pressure=3)
     pchip = scipy.interpolate.PchipInterpolator(x, y, extrapolate=False)
     assert numpy.isclose(pchip(root)[0], 0.28), 'MLD shouldnt be thrown off by a masked value far away'
+
+def test_MLD_no_reference_value(apiroot, apikey):
+    # profile starts deeper than the default 10 dbar reference pressure
+    x = [12,20,30,40,50,60,70,80,100]
+    y = [25.0,25.0,25.0,25.0,25.0,25.1,25.2,25.3,25.5]
+
+    root, flag = analysis.MLD_estimate(x, y, threshold_delta=0.03)
+    assert root is None, 'MLD should be None when there is no data at the reference pressure'
+    assert flag == 32, 'MLD should flag 32 when there is no data at the reference pressure'
+
+    # same profile is fine if the reference pressure is inside the measured range
+    root, flag = analysis.MLD_estimate(x, y, threshold_delta=0.03, reference_pressure=12)
+    assert 50 < root < 60, 'MLD should be found when the reference pressure is inside the measured range'
+    assert flag == 0, 'MLD should not flag a clean profile'
+
+def test_MLD_no_crossing_keeps_flags(apiroot, apikey):
+    # levels in reverse order (flag 2), constant variable so no threshold crossing (flag 512)
+    x = [100,80,60,40,20,10,2]
+    y = [25.0,25.0,25.0,25.0,25.0,25.0,25.0]
+
+    root, flag = analysis.MLD_estimate(x, y, threshold_delta=0.03)
+    assert root is None, 'MLD should be None when there is no threshold crossing'
+    assert flag == 2 | 512, 'MLD should keep flags from tidying the profile when there is no threshold crossing'
 
 def test_AOU_estimate(apiroot, apikey):
     SA = [34.7118, 34.8915, 35.0256, 34.8472, 34.7366, 34.7324]
