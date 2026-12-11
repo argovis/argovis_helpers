@@ -306,6 +306,35 @@ def test_mask_far_interps():
 
     assert numpy.allclose(analysis.mask_far_interps(insitu_pres, interp_pres, interp_vals), [0,1,numpy.nan],equal_nan=True), 'basic mask'
 
+def test_mask_far_interps_exact_level():
+    # a requested level that exactly matches a measured level needs no interpolation,
+    # so it should never be masked for being far from its neighbors.
+
+    # matched level is shallower than 50 dbar (radius 50), next measurement is 90 dbar deeper
+    masked = analysis.mask_far_interps([0., 10., 100.], [10.], numpy.array([2.]))
+    assert not numpy.ma.is_masked(masked), 'exact level match should not be masked, level < 50 dbar'
+
+    # matched level is between 50 and 150 dbar (radius 150), next measurement is 200 dbar deeper
+    masked = analysis.mask_far_interps([0., 100., 300.], [100.], numpy.array([2.]))
+    assert not numpy.ma.is_masked(masked), 'exact level match should not be masked, level between 50 and 150 dbar'
+
+    # matched level is deeper than 150 dbar (radius 500), next measurement is 600 dbar deeper
+    masked = analysis.mask_far_interps([0., 200., 800.], [200.], numpy.array([2.]))
+    assert not numpy.ma.is_masked(masked), 'exact level match should not be masked, level > 150 dbar'
+
+    # matched level is the shallowest measurement
+    masked = analysis.mask_far_interps([10., 100.], [10.], numpy.array([2.]))
+    assert not numpy.ma.is_masked(masked), 'exact level match should not be masked, shallowest level'
+
+    # same thing end to end: the measured value should come straight back
+    interp, flag = analysis.interpolate_to_levels([0., 10., 100.], [1., 2., 3.], [10.])
+    assert not numpy.ma.is_masked(interp), 'interpolating to a measured level should not be masked'
+    assert numpy.isclose(interp[0], 2.), 'interpolating to a measured level should return the measured value'
+
+    # a level that is not measured, and is too far from a neighbor, should still be masked
+    masked = analysis.mask_far_interps([0., 10., 100.], [30.], numpy.array([2.]))
+    assert numpy.ma.is_masked(masked), 'level inside a large gap should still be masked'
+
 def test_interpolate_to_levels():
 
     profile_levels = [1,2,3,4,5]
