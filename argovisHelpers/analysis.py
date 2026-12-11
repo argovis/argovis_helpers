@@ -155,6 +155,10 @@ def mask_far_interps(measured_pressures, interp_levels, interp_values):
             mask[i] = True
             continue
 
+        ## a level that was actually measured needs no interpolation, so gaps around it don't matter:
+        if level in measured_pressures:
+            continue
+
         ## determine how far is too far when interpolating to interiror holes:
         radius = 0
         if level < 50:
