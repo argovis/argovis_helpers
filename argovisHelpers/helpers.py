@@ -282,7 +282,7 @@ def argofetch(route, options={}, apikey='', apiroot='https://argovis-api.colorad
     o = copy.deepcopy(options)
     for option in ['polygon', 'box']:
         if option in options:
-            options[option] = str(options[option])
+            options[option] = str(numpy.array(options[option], dtype=float).tolist())
 
     try:
         vsn = version("argovisHelpers")
