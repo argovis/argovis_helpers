@@ -19,7 +19,7 @@ jobs:
         image: argovis/api:2.46.0
         env:
           ARGONODE: core
-          MONGOCONNECT: mongodb://database:27017
+          MONGOCONNECT: mongodb://database/argo
 
     steps:
       - name: checkout
