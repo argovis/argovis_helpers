@@ -24,6 +24,13 @@ def test_argofetch(apiroot, apikey):
     profile = helpers.argofetch('/argo', options={'id': '13857_068'}, apikey=apikey, apiroot=apiroot+'/')[0]
     assert len(profile) == 1, 'extra slashes betwen apiroot and route shouldnt matter'
 
+def test_argofetch_numpy(apiroot, apikey):
+    '''
+    make sure argofetch doesnt freak out when regions are defined with numpy types
+    '''
+    profile = helpers.argofetch('/argo', options={'box': [[numpy.float64(-27.0), numpy.float64(3.0)], [numpy.float64(-26.0), numpy.float64(4.0)]]}, apikey=apikey, apiroot=apiroot)[0]
+    assert len(profile) == 1
+
 def test_argofetch_404(apiroot, apikey):
     '''
     check various flavors of 404

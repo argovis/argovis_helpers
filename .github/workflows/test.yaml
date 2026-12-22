@@ -12,11 +12,11 @@ jobs:
 
     services:
       database:
-        image: argovis/testdb:0.49
+        image: argovis/testdb:0.50
       redis:
         image: redis:7.0.2
       api:
-        image: argovis/api:2.44.0
+        image: argovis/api:2.46.0
         env:
           ARGONODE: core
           MONGOCONNECT: mongodb://database:27017
